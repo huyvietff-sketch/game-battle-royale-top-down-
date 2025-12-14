@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Survival IO - Battle Royale Vietnam</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #2b2b2b;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+        #gameCanvas {
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .hud-panel {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        #health-hud {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            text-align: center;
+        }
+        .bar-container {
+            width: 100%;
+            height: 10px;
+            background: #444;
+            margin-top: 5px;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        #hp-bar { background: #e74c3c; width: 100%; height: 100%; }
+        #shield-bar { background: #3498db; width: 0%; height: 100%; margin-top: 2px; }
+        
+        #ammo-hud {
+            bottom: 20px;
+            right: 20px;
+            font-size: 24px;
+        }
+        #info-hud {
+            top: 20px;
+            right: 20px;
+            text-align: right;
+        }
+        #message-area {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            color: white;
+            font-size: 20px;
+            text-shadow: 1px 1px 2px black;
+        }
+        
+        /* GIAO DIỆN CHÍNH (START/END SCREEN) */
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); /* Blue Gradient Background */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        .main-title {
+            font-size: 7vw; /* Responsive font size */
+            color: #ecf0f1;
+            text-shadow: 0 0 10px rgba(230, 126, 34, 0.8), 
+                         0 0 20px rgba(230, 126, 34, 0.6);
+            margin-bottom: 20px;
+            font-weight: 900;
+            letter-spacing: 5px;
+        }
+
+        .controls-info {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5em;
+            padding: 30px;
+            background: rgba(0, 0, 0, 0.9);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+            font-weight: 300;
+            z-index: 101;
+            border: 2px solid #e67e22;
+        }
+        
+        button {
+            padding: 15px 40px;
+            font-size: 24px;
+            background: #e67e22; /* Primary Orange/Gold */
+            color: white;
+            border: none;
+            border-radius: 50px; /* Pill shape */
+            cursor: pointer;
+            margin-top: 20px;
+            transition: 0.3s ease-in-out;
+            box-shadow: 0 5px 15px rgba(230, 126, 34, 0.5);
+            font-weight: bold;
+            letter-spacing: 1px;
+            pointer-events: auto; /* Buttons must be interactive */
+        }
+        button:hover { 
+            background: #d35400; 
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(230, 126, 34, 0.7);
+        }
+        .hidden { display: none !important; }
+        
+        /* Minimap */
+        #minimap-container {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 150px;
+            height: 150px;
+            background: rgba(0,0,0,0.6);
+            border: 2px solid #555;
+            border-radius: 50%;
+            overflow: hidden;
+        }
+        #minimap {
+            width: 100%;
+            height: 100%;
+        }
+        .interact-hint {
+            position: absolute;
+            color: yellow;
+            font-weight: bold;
+            text-shadow: 1px 1px 0 #000;
+            display: none;
+            pointer-events: none;
+        }
+
+        /* Menu Side Panel */
+        #menu-info-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 300px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            box-sizing: border-box;
+            color: white;
+            font-size: 1.2em;
+            pointer-events: auto; /* Panel needs to be interactive for the button */
+        }
+        .rank-display {
+            font-size: 2.5em;
+            color: #f1c40f;
+            text-shadow: 1px 1px 3px black;
+            font-weight: bold;
+            margin-top: 10px;
+            margin-bottom: 30px;
+            pointer-events: auto; /* Allow copy */
+        }
+
+        /* Player display on Start Screen */
+        #menu-player-canvas {
+            position: absolute;
+            bottom: 50px;
+            right: 50px;
+            width: 200px;
+            height: 200px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+        
+        /* Hướng dẫn điều khiển trong Modal */
+        #controls-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+        .controls-content {
+            background: #2c3e50;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.5);
+            color: white;
+            max-width: 400px;
+            text-align: left;
+        }
+        .controls-content h2 { color: #f1c40f; margin-top: 0; }
+        .controls-content ul { list-style: none; padding: 0; }
+        .controls-content li { margin: 10px 0; font-size: 1.1em; }
+        .controls-content li span { color: #e67e22; font-weight: bold; }
+
+        @media (max-width: 600px) {
+            .main-title { font-size: 12vw; }
+            button { font-size: 20px; padding: 12px 30px; }
+            #menu-player-canvas {
+                width: 150px;
+                height: 150px;
+                right: 20px;
+                bottom: 20px;
+            }
+            #menu-info-panel { width: 100%; height: auto; top: 0; left: 0; padding: 10px; text-align: center; }
+            .rank-display { font-size: 2em; margin: 10px 0; }
+            .controls-content { max-width: 80%; padding: 20px; font-size: 1em; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="ui-layer">
+        <!-- Lobby Countdown -->
+        <div id="lobby-info" class="interact-hint" style="top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 3em; display: none; color: #f1c40f;"></div>
+
+        <!-- Parachute Info -->
+        <div id="parachute-info" class="interact-hint" style="top: 10%; left: 50%; transform: translateX(-50%); font-size: 1.5em; display: none; color: #2ecc71;"></div>
+
+        <div id="minimap-container">
+            <canvas id="minimap"></canvas>
+        </div>
+
+        <div id="info-hud" class="hud-panel">
+            <div>Sống sót: <span id="alive-count">0</span></div>
+            <div>Giết: <span id="kill-count">0</span></div>
+        </div>
+
+        <div id="ammo-hud" class="hud-panel">
+            <span id="weapon-name">Lục</span>
+            <span id="ammo-count">∞</span>
+        </div>
+
+        <div id="health-hud" class="hud-panel">
+            <div>HP</div>
+            <div class="bar-container"><div id="hp-bar"></div></div>
+            <div class="bar-container" style="height: 6px; margin-top:2px;"><div id="shield-bar"></div></div>
+        </div>
+        
+        <div id="message-area"></div>
+        <div id="interact-msg" class="interact-hint">Nhấn F để mở/nhặt</div>
+        <div id="jump-prompt" class="interact-hint" style="top: 80%; left: 50%; transform: translateX(-50%); font-size: 1.5em; color: #f1c40f;">Nhấn [Space] để NHẢY</div>
+    </div>
+
+    <!-- GIAO DIỆN CHÍNH -->
+    <div id="start-screen">
+        <div id="menu-info-panel">
+            <h2>Hạng hiện tại</h2>
+            <div id="current-rank" class="rank-display">Đang tải...</div>
+            <button onclick="toggleControlsModal(true)" style="pointer-events: auto; font-size: 16px; padding: 10px 20px; margin-top: 10px;">Hướng Dẫn</button>
+        </div>
+
+        <h1 class="main-title">SURVIVAL 2D</h1>
+        <button onclick="startGame()">BẮT ĐẦU TRẬN ĐẤU</button>
+        
+        <canvas id="menu-player-canvas"></canvas>
+    </div>
+
+    <!-- Hướng dẫn điều khiển Modal -->
+    <div id="controls-modal" class="hidden">
+        <div class="controls-content">
+            <h2>Hướng Dẫn Điều Khiển</h2>
+            <ul>
+                <li>Di chuyển: <span>W A S D</span></li>
+                <li>Ngắm & Bắn: <span>Chuột Trái</span></li>
+                <li>Nhảy dù/Nhảy ra khỏi máy bay: <span>Space</span></li>
+                <li>Nạp đạn: <span>R</span></li>
+                <li>Tương tác (Nhặt/Mở rương): <span>F</span></li>
+                <li>Đổi vũ khí: <span>1 / 2</span></li>
+            </ul>
+            <button onclick="toggleControlsModal(false)" style="font-size: 18px; padding: 10px 25px;">Đóng</button>
+        </div>
+    </div>
+
+    <!-- GIAO DIỆN KẾT THÚC -->
+    <div id="game-over-screen" class="hidden">
+        <h1 id="end-title" class="main-title" style="font-size: 5vw; margin-bottom: 30px;">Game Over</h1>
+        <p id="end-stats" style="font-size: 1.8em; margin-bottom: 30px; font-weight: 300;">Hạng: #1 - Giết: 5</p>
+        <p id="rank-change" style="font-size: 1.5em; font-weight: bold;"></p>
+        <button onclick="backToMenu()" style="margin-top: 40px;">QUAY LẠI MENU CHÍNH</button>
+    </div>
+
+<script type="module">
+// Import các module Firebase
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+// --- CẤU HÌNH GAME ---
+const TILE_SIZE = 50;
+const MAP_WIDTH = 3000;
+const MAP_HEIGHT = 3000;
+const BOT_COUNT = 20;
+const MIN_DIST_HOUSES = 200; 
+const TREE_HP = 50; 
+
+const RANK_BASE = 1000; 
+const RANK_KILL_BONUS = 5; 
+const RANK_PLACEMENT_PENALTY = [ 
+    { rank: 1, change: 25 },
+    { rank: 2, change: 15 },
+    { rank: 5, change: 5 },
+    { rank: 10, change: -10 },
+    { rank: 21, change: -25 }
+];
+
+const WEAPONS = {
+    pistol: { name: "Lục", damage: 15, range: 400, delay: 400, spread: 0.05, speed: 12, ammo: 9999, mag: 12, reload: 1000, color: '#95a5a6', length: 30 },
+    rifle:  { name: "AK-47", damage: 12, range: 600, delay: 100, spread: 0.1, speed: 16, ammo: 30, mag: 30, reload: 2000, color: '#e67e22', length: 45 },
+    shotgun:{ name: "Shotgun", damage: 8, range: 250, delay: 800, spread: 0.4, speed: 14, ammo: 8, mag: 8, reload: 2500, count: 5, color: '#c0392b', length: 50 },
+    sniper: { name: "AWP", damage: 90, range: 1000, delay: 1500, spread: 0.01, speed: 25, ammo: 5, mag: 5, reload: 3000, color: '#f1c40f', length: 60 }
+};
+
+const ITEMS = {
+    medkit: { type: 'heal', val: 50, color: '#2ecc71', radius: 10 },
+    shield: { type: 'armor', val: 50, color: '#3498db', radius: 10 },
+    ammo_box: { type: 'ammo', val: 50, color: '#f39c12', radius: 10 },
+    gun_pistol: { type: 'gun', key: 'pistol', color: '#95a5a6', radius: 15 },
+    gun_rifle: { type: 'gun', key: 'rifle', color: '#e67e22', radius: 15 },
+    gun_shotgun: { type: 'gun', key: 'shotgun', color: '#c0392b', radius: 15 },
+    gun_sniper: { type: 'gun', key: 'sniper', color: '#f1c40f', radius: 15 }
+};
+
+// --- HẰNG SỐ CƠ CHẾ NHẢY/BAY ---
+const LOBBY_TIME = 10000; // 10s
+const PLANE_START_Y = MAP_HEIGHT / 2;
+const PLANE_SPEED = 6;
+const PARACHUTE_TIME = 15000; // 15s
+
+// --- FIREBASE SETUP ---
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+
+let app, db, auth, userId = null;
+let currentRank = RANK_BASE; 
+
+// --- TRẠNG THÁI GAME ---
+let gameState = 'menu'; // 'menu', 'lobby', 'airplane', 'parachuting', 'playing', 'gameover'
+let lobbyEnd = 0;
+let planeX = 0;
+let planeDir = 1;
+let parachuteEnd = 0;
+
+// --- ENGINE & LOGIC ---
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimap');
+const miniCtx = miniCanvas.getContext('2d');
+
+let camera = { x: 0, y: 0 };
+let keys = {};
+let mouse = { x: 0, y: 0, down: false };
+let gameRunning = false;
+let myPlayer = null;
+let lastTime = Date.now();
+
+// Game Objects
+let players = [];
+let obstacles = [];
+let chests = [];
+let loot = [];
+let bullets = [];
+let particles = [];
+let zone = { x: MAP_WIDTH/2, y: MAP_HEIGHT/2, r: MAP_WIDTH * 0.8, targetR: 0, shrinkSpeed: 0.2, damage: 0.2 };
+
+
+// Menu Player (để giữ nguyên phần animation)
+let menuPlayer = null;
+let menuCanvas = document.getElementById('menu-player-canvas');
+let menuCtx = menuCanvas.getContext('2d');
+let menuAngle = 0;
+let menuHandOffset = 0;
+
+// --- FIREBASE FUNCTIONS ---
+async function initFirebase() {
+    // ... (Giữ nguyên logic Firebase) ...
+    try {
+        app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined') {
+            await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+            await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                userId = user.uid;
+                setupRankListener(userId);
+            } else {
+                console.log("Người dùng chưa được xác thực. Sử dụng Rank mặc định.");
+                document.getElementById('current-rank').innerText = `${RANK_BASE}`;
+            }
+        });
+    } catch (error) {
+        console.error("Lỗi khởi tạo hoặc đăng nhập Firebase:", error);
+        document.getElementById('current-rank').innerText = `${RANK_BASE} (Lỗi tải)`;
+    }
+}
+
+function setupRankListener(uid) {
+    if (!db || !uid) return;
+    const rankDocRef = doc(db, "artifacts", appId, "users", uid, "data", "rank");
+
+    onSnapshot(rankDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+            currentRank = docSnap.data().score || RANK_BASE;
+        } else {
+            currentRank = RANK_BASE;
+            setDoc(rankDocRef, { score: RANK_BASE, lastUpdate: Date.now() });
+        }
+        document.getElementById('current-rank').innerText = `${Math.floor(currentRank)}`;
+    }, (error) => {
+        console.error("Lỗi lắng nghe Rank:", error);
+        document.getElementById('current-rank').innerText = `${Math.floor(currentRank)} (Lỗi)`;
+    });
+}
+
+async function updateRank(finalRank, kills) {
+    if (!userId || !db) return;
+
+    let rankChange = 0;
+    
+    const placementRule = RANK_PLACEMENT_PENALTY.find(rule => finalRank <= rule.rank);
+    const placementChange = placementRule ? placementRule.change : RANK_PLACEMENT_PENALTY[RANK_PLACEMENT_PENALTY.length - 1].change;
+    
+    const killBonus = kills * RANK_KILL_BONUS;
+    
+    rankChange = placementChange + killBonus;
+    const newRank = Math.max(RANK_BASE * 0.5, currentRank + rankChange); 
+
+    const rankDocRef = doc(db, "artifacts", appId, "users", userId, "data", "rank");
+    try {
+        await setDoc(rankDocRef, { score: newRank, lastUpdate: Date.now() });
+        document.getElementById('rank-change').innerText = `Thay đổi Rank: ${rankChange > 0 ? '+' : ''}${Math.floor(rankChange)}`;
+        document.getElementById('rank-change').style.color = rankChange > 0 ? '#2ecc71' : '#e74c3c';
+        
+    } catch (e) {
+        console.error("Lỗi cập nhật Rank:", e);
+        document.getElementById('rank-change').innerText = `Lỗi cập nhật Rank.`;
+        document.getElementById('rank-change').style.color = '#f1c40f';
+    }
+}
+
+
+// --- CLASSES (Cập nhật cho cơ chế bay/nhảy) ---
+
+class Vector {
+    constructor(x, y) { this.x = x; this.y = y; }
+}
+
+// ... (Các lớp Entity, Particle, Tree, Bullet giữ nguyên) ...
+class Entity {
+    constructor(x, y, r, color) {
+        this.x = x;
+        this.y = y;
+        this.r = r;
+        this.color = color;
+        this.dead = false;
+    }
+}
+
+class Particle extends Entity {
+    constructor(x, y, color, speed, life) {
+        super(x, y, Math.random() * 3 + 2, color);
+        const angle = Math.random() * Math.PI * 2;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.life = life;
+        this.maxLife = life;
+    }
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life--;
+        this.dead = this.life <= 0;
+    }
+    draw(ctx) {
+        ctx.globalAlpha = this.life / this.maxLife;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+}
+
+class Tree extends Entity {
+    constructor(x, y, r, hp) {
+        super(x, y, r, '#2ecc71');
+        this.type = 'tree';
+        this.hp = hp;
+        this.maxHp = hp;
+    }
+    takeDamage(amount) {
+        this.hp -= amount;
+        if (this.hp <= 0) {
+            this.dead = true;
+            createParticles(this.x, this.y, '#9c661f', 20);
+            showMsg("Phá hủy Cây!");
+        } else {
+            createParticles(this.x, this.y, '#27ae60', 5);
+        }
+    }
+    draw(ctx) {
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#27ae60';
+        ctx.stroke();
+        
+        if (this.hp < this.maxHp) {
+             ctx.fillStyle = 'red';
+             ctx.fillRect(this.x - 15, this.y - this.r - 10, 30, 3);
+             ctx.fillStyle = 'yellow';
+             ctx.fillRect(this.x - 15, this.y - this.r - 10, 30 * (this.hp / this.maxHp), 3);
+        }
+    }
+}
+
+class Bullet extends Entity {
+    constructor(x, y, angle, speed, damage, range, ownerID) {
+        super(x, y, 3, '#ffff00');
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.damage = damage;
+        this.distTraveled = 0;
+        this.range = range;
+        this.ownerID = ownerID;
+    }
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.distTraveled += Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+        if (this.distTraveled >= this.range) this.dead = true;
+
+        for (let obs of obstacles) {
+            if (obs.type === 'wall' && rectCircleColliding(obs, this)) {
+                this.dead = true;
+                createParticles(this.x, this.y, '#bdc3c7', 5);
+                break;
+            } else if (obs.type === 'tree' && circleColliding(obs, this)) {
+                if (obs.takeDamage) {
+                    obs.takeDamage(this.damage);
+                }
+                this.dead = true;
+                break;
+            }
+        }
+
+        if (!this.dead) {
+            for (let p of players) {
+                if (!p.dead && p.id !== this.ownerID && circleColliding(p, this)) {
+                    p.takeDamage(this.damage, this.ownerID);
+                    this.dead = true;
+                    createParticles(this.x, this.y, '#c0392b', 8);
+                    break;
+                }
+            }
+        }
+    }
+    draw(ctx) {
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+
+class Character extends Entity {
+    constructor(x, y, isBot) {
+        super(x, y, 15, isBot ? '#e74c3c' : '#3498db');
+        this.id = Math.random();
+        this.isBot = isBot;
+        this.hp = 100;
+        this.maxHp = 100;
+        this.armor = 0;
+        this.maxArmor = 100;
+        this.speed = 4;
+        this.angle = 0;
+        this.isMoving = false;
+        
+        // Trạng thái nhảy dù
+        this.isFlying = true;
+        this.isParachuting = false;
+        this.parachuteStart = 0;
+        this.parachuteEnd = 0;
+        this.target = null; // Dùng cho AI khi nhảy dù
+        
+        // Weapon
+        this.weapons = ['pistol'];
+        this.currentWeaponIdx = 0;
+        this.weaponData = JSON.parse(JSON.stringify(WEAPONS.pistol));
+        this.lastShot = 0;
+        this.reloading = false;
+        this.reloadEnd = 0;
+        this.kills = 0;
+        
+        // Bot AI
+        this.state = 'wander';
+        this.moveDir = { x: 0, y: 0 };
+        this.changeDirTimer = 0;
+        this.parachuteTimer = 0; // Bot's delay before jumping
+    }
+
+    get weapon() { return WEAPONS[this.weapons[this.currentWeaponIdx]]; }
+
+    // --- CẬP NHẬT TRONG CÁC GIAI ĐOẠN GAME ---
+    update() {
+        // Character.update() sẽ được gọi trong trạng thái parachuting hoặc playing
+        if (this.dead || this.isFlying) return; 
+
+        if (this.isParachuting) {
+            this.parachutingUpdate();
+            return;
+        }
+
+        // --- MOVEMENT (Chỉ khi ở trạng thái 'playing') ---
+        let dx = 0, dy = 0;
+
+        if (!this.isBot) {
+            if (keys['w']) dy = -1;
+            if (keys['s']) dy = 1;
+            if (keys['a']) dx = -1;
+            if (keys['d']) dx = 1;
+            
+            const screenX = this.x - camera.x;
+            const screenY = this.y - camera.y;
+            this.angle = Math.atan2(mouse.y - screenY, mouse.x - screenX);
+
+            if (keys['f']) {
+                this.interact();
+                keys['f'] = false;
+            }
+            if (keys['r']) this.reload();
+
+            if (keys['1'] && this.weapons.length > 0) this.switchWeapon(0);
+            if (keys['2'] && this.weapons.length > 1) this.switchWeapon(1);
+
+            if (mouse.down) this.shoot();
+
+        } else {
+            this.updateAI();
+            dx = this.moveDir.x;
+            dy = this.moveDir.y;
+        }
+
+        this.isMoving = (dx !== 0 || dy !== 0);
+        if (this.isMoving) {
+            const len = Math.sqrt(dx*dx + dy*dy);
+            this.x += (dx / len) * this.speed;
+            this.y += (dy / len) * this.speed;
+        }
+
+        // Boundary checks and collision
+        this.x = Math.max(this.r, Math.min(MAP_WIDTH - this.r, this.x));
+        this.y = Math.max(this.r, Math.min(MAP_HEIGHT - this.r, this.y));
+
+        for (let obs of obstacles) {
+            if (obs.type === 'wall') resolveRectCircle(obs, this);
+            else if (obs.type === 'tree') resolveCircle(obs, this);
+        }
+
+        // Zone damage
+        const distToCenter = Math.hypot(this.x - zone.x, this.y - zone.y);
+        if (distToCenter > zone.r) {
+            this.hp -= zone.damage;
+            if (this.hp <= 0) this.die();
+        }
+
+        // Reload update
+        if (this.reloading && Date.now() > this.reloadEnd) {
+            this.reloading = false;
+            let w = this.weapon;
+            this.weaponData.mag = w.mag; 
+        }
+    }
+
+    jump() {
+        if (this.isFlying) {
+            this.isFlying = false;
+            this.isParachuting = true;
+            this.parachuteStart = Date.now();
+            this.parachuteEnd = this.parachuteStart + PARACHUTE_TIME;
+            
+            if (this === myPlayer) {
+                gameState = 'parachuting';
+                parachuteEnd = this.parachuteEnd; // Cập nhật global timer
+                showMsg("Đang nhảy dù. Di chuyển để chọn vị trí.");
+                document.getElementById('jump-prompt').style.display = 'none';
+                document.getElementById('parachute-info').style.display = 'block';
+            } else {
+                // Bot chọn mục tiêu ngẫu nhiên
+                this.target = { x: Math.random() * MAP_WIDTH, y: Math.random() * MAP_HEIGHT };
+            }
+        }
+    }
+
+    parachutingUpdate() {
+        if (!this.isParachuting) return;
+
+        let dx = 0, dy = 0;
+        const currentSpeed = this.speed * 0.7; // Tốc độ di chuyển ngang khi nhảy dù
+
+        if (this === myPlayer) {
+            if (keys['w']) dy = -1;
+            if (keys['s']) dy = 1;
+            if (keys['a']) dx = -1;
+            if (keys['d']) dx = 1;
+        } else {
+            // Bot di chuyển tới target đã chọn
+            let angle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+            dx = Math.cos(angle);
+            dy = Math.sin(angle);
+        }
+        
+        // Di chuyển ngang
+        if (dx !== 0 || dy !== 0) {
+            const len = Math.sqrt(dx*dx + dy*dy);
+            this.x += (dx / len) * currentSpeed;
+            this.y += (dy / len) * currentSpeed;
+        }
+
+        // Kiểm tra hạ cánh
+        if (Date.now() >= this.parachuteEnd) {
+            this.land();
+        }
+
+        // Boundary checks
+        this.x = Math.max(this.r, Math.min(MAP_WIDTH - this.r, this.x));
+        this.y = Math.max(this.r, Math.min(MAP_HEIGHT - this.r, this.y));
+    }
+
+    land() {
+        this.isParachuting = false;
+        if (this === myPlayer) {
+            gameState = 'playing';
+            showMsg("Đã tiếp đất! Chiến đấu bắt đầu!");
+            document.getElementById('parachute-info').style.display = 'none';
+        }
+        // Đặt lại dữ liệu vũ khí
+        let w = WEAPONS[this.weapons[this.currentWeaponIdx]];
+        this.weaponData = JSON.parse(JSON.stringify(w));
+    }
+
+
+    updateAI() {
+        const now = Date.now();
+        
+        // 1. Zone Check
+        const distToCenter = Math.hypot(this.x - zone.x, this.y - zone.y);
+        if (distToCenter > zone.r * 0.9) {
+            const angle = Math.atan2(zone.y - this.y, zone.x - this.x);
+            this.moveDir = { x: Math.cos(angle), y: Math.sin(angle) };
+            this.angle = angle;
+            return;
+        }
+
+        // 2. Look for enemies
+        let closestEnemy = null;
+        let minDist = 600;
+        for (let p of players) {
+            if (p !== this && !p.dead && !p.isParachuting && !p.isFlying) {
+                let d = Math.hypot(p.x - this.x, p.y - this.y);
+                if (d < minDist) {
+                    minDist = d;
+                    closestEnemy = p;
+                }
+            }
+        }
+
+        if (closestEnemy) {
+            this.state = 'combat';
+            this.angle = Math.atan2(closestEnemy.y - this.y, closestEnemy.x - this.x);
+            
+            if (minDist > 300) {
+                 this.moveDir = { x: Math.cos(this.angle), y: Math.sin(this.angle) };
+            } else {
+                if (this.changeDirTimer < now) {
+                     this.moveDir = { x: (Math.random()-0.5), y: (Math.random()-0.5) };
+                     this.changeDirTimer = now + 1000;
+                }
+            }
+            this.shoot();
+        } else {
+            // 3. Loot or Wander
+            let nearbyLoot = null;
+            let lootDist = 200;
+            
+            for (let l of loot) {
+                 let d = Math.hypot(l.x - this.x, l.y - this.y);
+                 if (d < lootDist) { lootDist = d; nearbyLoot = l; }
+            }
+
+            if (nearbyLoot) {
+                this.state = 'loot';
+                let ang = Math.atan2(nearbyLoot.y - this.y, nearbyLoot.x - this.x);
+                this.moveDir = { x: Math.cos(ang), y: Math.sin(ang) };
+                this.angle = ang;
+                if (lootDist < this.r + nearbyLoot.r) this.pickup(nearbyLoot);
+            } else {
+                this.state = 'wander';
+                if (this.changeDirTimer < now) {
+                    let ang = Math.random() * Math.PI * 2;
+                    this.moveDir = { x: Math.cos(ang), y: Math.sin(ang) };
+                    this.angle = ang;
+                    this.changeDirTimer = now + 2000 + Math.random() * 2000;
+                }
+            }
+        }
+    }
+
+    switchWeapon(idx) {
+        if (idx < this.weapons.length) {
+            this.currentWeaponIdx = idx;
+            this.reloading = false;
+            let w = WEAPONS[this.weapons[idx]];
+            this.weaponData = JSON.parse(JSON.stringify(w));
+        }
+    }
+
+    shoot() {
+        if (this.reloading) return;
+        const now = Date.now();
+        if (now - this.lastShot < this.weaponData.delay) return;
+        if (this.weaponData.mag <= 0) {
+            this.reload();
+            return;
+        }
+
+        this.lastShot = now;
+        this.weaponData.mag--;
+
+        let wDef = this.weapon;
+        let count = wDef.count || 1;
+
+        for (let i = 0; i < count; i++) {
+            let spread = (Math.random() - 0.5) * wDef.spread;
+            let finalAngle = this.angle + spread;
+            
+            bullets.push(new Bullet(
+                this.x + Math.cos(this.angle) * 20,
+                this.y + Math.sin(this.angle) * 20,
+                finalAngle,
+                wDef.speed,
+                wDef.damage,
+                wDef.range,
+                this.id
+            ));
+        }
+        
+        if(!this.isBot) {
+            camera.x += Math.cos(this.angle) * -2;
+            camera.y += Math.sin(this.angle) * -2;
+        }
+    }
+
+    reload() {
+        if (this.reloading || this.weaponData.mag >= this.weapon.mag) return;
+        this.reloading = true;
+        this.reloadEnd = Date.now() + this.weaponData.reload;
+        if (!this.isBot) showMsg("Đang nạp đạn...");
+    }
+
+    takeDamage(amount, attackerID) {
+        if (this.armor > 0) {
+            let dmgToArmor = amount * 0.7;
+            let dmgToHp = amount * 0.3;
+            this.armor -= dmgToArmor;
+            if (this.armor < 0) {
+                dmgToHp += Math.abs(this.armor);
+                this.armor = 0;
+            }
+            this.hp -= dmgToHp;
+        } else {
+            this.hp -= amount;
+        }
+
+        if (this.hp <= 0 && !this.dead) {
+            this.die();
+            let killer = players.find(p => p.id === attackerID);
+            if (killer) killer.kills++;
+            
+            if (this === myPlayer) {
+                // Tính toán thứ hạng chính xác: tổng số người chơi còn sống (bao gồm cả bot, bay/nhảy) + 1 (là mình)
+                const rankAtDeath = players.filter(p => !p.dead).length + 1; 
+                setTimeout(() => endGame(false, rankAtDeath, myPlayer.kills), 1000);
+            }
+        }
+    }
+
+    die() {
+        this.dead = true;
+        if (Math.random() > 0.5) {
+            const weaponKey = this.weapons[this.currentWeaponIdx];
+            const itemKey = 'gun_' + weaponKey;
+            if (ITEMS[itemKey]) {
+                dropLoot(this.x, this.y, itemKey);
+            }
+        }
+        dropLoot(this.x + 10, this.y, Math.random() > 0.5 ? 'medkit' : 'ammo_box');
+        
+        createParticles(this.x, this.y, '#c0392b', 20);
+    }
+
+    interact() {
+        for (let c of chests) {
+            if (!c.opened && Math.hypot(c.x - this.x, c.y - this.y) < this.r + c.w) {
+                c.open();
+                return;
+            }
+        }
+        for (let l of loot) {
+             if (Math.hypot(l.x - this.x, l.y - this.y) < this.r + l.r + 10) {
+                 this.pickup(l);
+                 return;
+             }
+        }
+    }
+
+    pickup(item) {
+        let def = ITEMS[item.typeDef];
+        if (!def) return;
+        
+        let picked = false;
+
+        if (def.type === 'heal') {
+            if (this.hp < this.maxHp) { this.hp = Math.min(this.hp + def.val, this.maxHp); picked = true; }
+        } else if (def.type === 'armor') {
+            if (this.armor < this.maxArmor) { this.armor = Math.min(this.armor + def.val, this.maxArmor); picked = true; }
+        } else if (def.type === 'ammo') {
+            this.weaponData.mag = this.weapon.mag;
+            picked = true;
+        } else if (def.type === 'gun') {
+            if (!this.weapons.includes(def.key)) {
+                if (this.weapons.length < 2) {
+                    this.weapons.push(def.key);
+                    this.switchWeapon(this.weapons.length - 1);
+                } else {
+                    let oldGun = this.weapons[this.currentWeaponIdx];
+                    const oldItemKey = 'gun_' + oldGun;
+                    if (ITEMS[oldItemKey]) {
+                        dropLoot(this.x, this.y, oldItemKey);
+                    }
+                    this.weapons[this.currentWeaponIdx] = def.key;
+                    this.switchWeapon(this.currentWeaponIdx);
+                }
+                picked = true;
+            }
+        }
+
+        if (picked) {
+            item.dead = true;
+            if (!this.isBot) showMsg("Nhặt: " + (def.key || def.type));
+        }
+    }
+
+    draw(ctx, angle = this.angle, isMoving = this.isMoving, drawHealth = true) {
+        // Nếu đang bay thì không vẽ gì, hoặc vẽ nhỏ
+        if (this.isFlying) return; 
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(angle);
+
+        // 1. Body
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2c3e50';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        
+        // Vẽ dù nếu đang nhảy
+        if (this.isParachuting) {
+            // Dù (Parachute)
+            ctx.strokeStyle = '#f1c40f';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(0, -10, 20, Math.PI, 0);
+            ctx.stroke();
+            ctx.fillStyle = '#f39c12';
+            ctx.beginPath();
+            ctx.arc(0, -10, 18, Math.PI, 0);
+            ctx.fill();
+            
+            // Dây dù
+            ctx.strokeStyle = '#ecf0f1';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(-18, -10);
+            ctx.lineTo(0, this.r);
+            ctx.moveTo(18, -10);
+            ctx.lineTo(0, this.r);
+            ctx.stroke();
+        } else {
+             // 2. Arms & Weapon (Chỉ vẽ khi đang chơi)
+            const handRadius = 6;
+            const gunLength = this.weapon.length;
+            const gunWidth = 8;
+            const armOffset = isMoving ? Math.sin(Date.now() / 100) * 2 : 0;
+            const handPivotY = 10;
+            const handPivotX = 8;
+            
+            const frontHandX = handPivotX + armOffset;
+            const frontHandY = handPivotY;
+
+            // Draw Gun
+            ctx.fillStyle = this.weapon.color || '#000';
+            ctx.fillRect(frontHandX - 5, -gunWidth / 2, 10, gunWidth); 
+            ctx.fillRect(frontHandX + 5, -gunWidth / 4, gunLength - 10, gunWidth / 2);
+
+            // Draw Hands 
+            ctx.fillStyle = '#555'; 
+            ctx.beginPath();
+            ctx.arc(frontHandX, -handPivotY + armOffset, handRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(handPivotX + 5 + armOffset, handPivotY, handRadius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+
+        ctx.restore();
+
+        // 3. Status bars
+        if (drawHealth && !this.dead && !this.isParachuting) {
+            ctx.fillStyle = 'red';
+            ctx.fillRect(this.x - 20, this.y - 30, 40, 5);
+            ctx.fillStyle = '#2ecc71';
+            ctx.fillRect(this.x - 20, this.y - 30, 40 * (this.hp / this.maxHp), 5);
+        }
+    }
+}
+
+class Chest {
+    constructor(x, y) {
+        this.x = x; this.y = y; this.w = 40; this.h = 30;
+        this.opened = false;
+    }
+    draw(ctx) {
+        ctx.fillStyle = this.opened ? '#795548' : '#d35400';
+        ctx.fillRect(this.x - this.w/2, this.y - this.h/2, this.w, this.h);
+        ctx.strokeStyle = '#3e2723';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(this.x - this.w/2, this.y - this.h/2, this.w, this.h);
+    }
+    open() {
+        if (this.opened) return;
+        this.opened = true;
+        let count = Math.floor(Math.random() * 2) + 2;
+        for(let i=0; i<count; i++) {
+            let rnd = Math.random();
+            let type = '';
+            if (rnd < 0.3) type = 'medkit';
+            else if (rnd < 0.5) type = 'shield';
+            else if (rnd < 0.7) type = 'ammo_box';
+            else if (rnd < 0.8) type = 'gun_shotgun';
+            else if (rnd < 0.9) type = 'gun_rifle';
+            else type = 'gun_sniper';
+            
+            let ox = (Math.random()-0.5)*60;
+            let oy = (Math.random()-0.5)*60;
+            dropLoot(this.x + ox, this.y + oy, type);
+        }
+        createParticles(this.x, this.y, '#f1c40f', 10);
+    }
+}
+
+class Item extends Entity {
+    constructor(x, y, typeDef) {
+        let def = ITEMS[typeDef];
+        if (!def) {
+            console.error("Error: Undefined item:", typeDef);
+            def = ITEMS['medkit'];
+        }
+        super(x, y, def.radius, def.color);
+        this.typeDef = typeDef;
+        this.bob = Math.random() * Math.PI;
+    }
+    draw(ctx) {
+        this.bob += 0.1;
+        let scale = 1 + Math.sin(this.bob) * 0.1;
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.scale(scale, scale);
+        
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        if (ITEMS[this.typeDef].type === 'gun') {
+            ctx.fillRect(-10, -5, 20, 10);
+        } else if (this.typeDef === 'medkit') {
+            ctx.fillRect(-8, -8, 16, 16);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(-2, -6, 4, 12);
+            ctx.fillRect(-6, -2, 12, 4);
+        } else {
+            ctx.arc(0, 0, this.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        
+        ctx.restore();
+    }
+}
+
+// --- WORLD GENERATION & UTILS ---
+
+function initWorld(isPreGame = false) {
+    obstacles = [];
+    chests = [];
+    loot = [];
+    players = [];
+    bullets = [];
+    particles = [];
+    
+    // Bounds Wall
+    obstacles.push({ type: 'wall', x: -50, y: -50, w: MAP_WIDTH+100, h: 50 });
+    obstacles.push({ type: 'wall', x: -50, y: MAP_HEIGHT, w: MAP_WIDTH+100, h: 50 });
+    obstacles.push({ type: 'wall', x: -50, y: 0, w: 50, h: MAP_HEIGHT });
+    obstacles.push({ type: 'wall', x: MAP_WIDTH, y: 0, w: 50, h: MAP_HEIGHT });
+
+    let house_origins = [];
+    const MAX_ATTEMPTS = 50;
+
+    for (let i = 0; i < 40; i++) {
+        let attempts = 0;
+        let hx, hy, hw, hh;
+        let placed = false;
+
+        while (attempts < MAX_ATTEMPTS && !placed) {
+            hx = Math.random() * (MAP_WIDTH - 400) + 200;
+            hy = Math.random() * (MAP_HEIGHT - 400) + 200;
+            hw = 100 + Math.random() * 100;
+            hh = 100 + Math.random() * 100;
+            
+            let valid = true;
+            for (let origin of house_origins) {
+                let dist = Math.hypot(hx - origin.x, hy - origin.y);
+                if (dist < MIN_DIST_HOUSES) {
+                    valid = false;
+                    break;
+                }
+            }
+            
+            if (valid) {
+                house_origins.push({ x: hx, y: hy, w: hw, h: hh });
+                placed = true;
+            }
+            attempts++;
+        }
+
+        if (placed) {
+            const doorSize = 40;
+            obstacles.push({ type: 'wall', x: hx, y: hy, w: hw, h: 10 }); 
+
+            obstacles.push({ type: 'wall', x: hx, y: hy, w: 10, h: hh }); 
+            obstacles.push({ type: 'wall', x: hx+hw-10, y: hy, w: 10, h: hh + 10 }); 
+
+            let gapStart = hx + hw/2 - doorSize/2;
+            let wall1End = gapStart - hx;
+            let wall2Start = gapStart + doorSize;
+            let wall2W = hx + hw - wall2Start;
+
+            obstacles.push({ type: 'wall', x: hx, y: hy+hh, w: wall1End, h: 10 }); 
+            obstacles.push({ type: 'wall', x: wall2Start, y: hy+hh, w: wall2W, h: 10 });
+
+            chests.push(new Chest(hx + hw/2, hy + hh/2));
+        }
+    }
+
+    // Tạo cây cỏ
+    for (let i = 0; i < 150; i++) {
+        obstacles.push(new Tree(
+            Math.random() * MAP_WIDTH,
+            Math.random() * MAP_HEIGHT,
+            20 + Math.random() * 20,
+            TREE_HP
+        ));
+    }
+    
+    // Spawn Player và Bots tại vị trí máy bay
+    const startX = -100; // Ngoài màn hình
+    const startY = PLANE_START_Y;
+    
+    myPlayer = new Character(startX, startY, false);
+    players.push(myPlayer);
+
+    for (let i = 0; i < BOT_COUNT; i++) {
+        players.push(new Character(startX + Math.random()*20, startY + Math.random()*20, true));
+    }
+    
+    zone.r = MAP_WIDTH;
+    zone.targetR = 0;
+}
+
+function dropLoot(x, y, type) {
+    loot.push(new Item(x, y, type));
+}
+
+function createParticles(x, y, color, count) {
+    for(let i=0; i<count; i++) {
+        particles.push(new Particle(x, y, color, Math.random()*2+1, 20 + Math.random()*20));
+    }
+}
+
+function showMsg(text) {
+    let el = document.getElementById('message-area');
+    el.innerText = text;
+    el.style.opacity = 1;
+    setTimeout(() => { el.style.opacity = 0; }, 2000);
+}
+
+// Collision functions (giữ nguyên)
+function rectCircleColliding(rect, circle) {
+    let distX = Math.abs(circle.x - rect.x - rect.w / 2);
+    let distY = Math.abs(circle.y - rect.y - rect.h / 2);
+    if (distX > (rect.w / 2 + circle.r)) return false;
+    if (distY > (rect.h / 2 + circle.r)) return false;
+    if (distX <= (rect.w / 2)) return true;
+    if (distY <= (rect.h / 2)) return true;
+    let dx = distX - rect.w / 2;
+    let dy = distY - rect.h / 2;
+    return (dx * dx + dy * dy <= (circle.r * circle.r));
+}
+
+function circleColliding(c1, c2) {
+    let dx = c1.x - c2.x;
+    let dy = c2.y - c1.y;
+    return (dx*dx + dy*dy) < (c1.r + c2.r)*(c1.r + c2.r);
+}
+
+function resolveRectCircle(rect, circle) {
+    let cx = rect.x + rect.w/2;
+    let cy = rect.y + rect.h/2;
+    let dx = circle.x - cx;
+    let dy = circle.y - cy;
+    let absDx = Math.abs(dx);
+    let absDy = Math.abs(dy);
+    
+    let hw = rect.w/2 + circle.r;
+    let hh = rect.h/2 + circle.r;
+    
+    if (absDx < hw && absDy < hh) {
+        let ox = hw - absDx;
+        let oy = hh - absDy;
+        if (ox < oy) {
+            circle.x += dx > 0 ? ox : -ox;
+        } else {
+            circle.y += dy > 0 ? oy : -oy;
+        }
+    }
+}
+
+function resolveCircle(c1, c2) {
+    let dx = c2.x - c1.x;
+    let dy = c2.y - c1.y;
+    let d = Math.sqrt(dx*dx + dy*dy);
+    let mind = c1.r + c2.r;
+    if (d < mind && d > 0) {
+        let pen = mind - d;
+        c2.x += (dx/d) * pen;
+        c2.y += (dy/d) * pen;
+    }
+}
+
+// --- GAME FLOW FUNCTIONS ---
+
+function startPlanePhase() {
+    gameState = 'airplane';
+    planeX = -100; // Bắt đầu ngoài màn hình
+    planeDir = 1;
+    // Bots bắt đầu hẹn giờ nhảy
+    players.filter(p => p.isBot).forEach(bot => {
+        bot.isFlying = true;
+        // Bots nhảy trong khoảng 2-25 giây
+        bot.parachuteTimer = Math.random() * 23000 + 2000; 
+    });
+    document.getElementById('lobby-info').style.display = 'none';
+    document.getElementById('jump-prompt').style.display = 'block';
+}
+
+function loop() {
+    if (!gameRunning) return;
+
+    const now = Date.now();
+    const dt = now - lastTime;
+    lastTime = now;
+    
+    update(dt);
+    draw();
+    
+    requestAnimationFrame(loop);
+}
+
+function update(dt) {
+    if (!gameRunning || myPlayer.dead) return;
+
+    // Hiển thị HUD khi đang nhảy dù hoặc chơi
+    const showHUD = (gameState === 'playing' || gameState === 'parachuting');
+    document.getElementById('info-hud').style.display = showHUD ? 'block' : 'none';
+    document.getElementById('ammo-hud').style.display = showHUD ? 'block' : 'none';
+    document.getElementById('health-hud').style.display = showHUD ? 'block' : 'none';
+    document.getElementById('minimap-container').style.display = showHUD ? 'block' : 'none';
+
+    // --- PHASE 1: PLANE MOVEMENT (Chạy ngay cả khi Player đã nhảy dù) ---
+    const isPlaneMoving = planeX < MAP_WIDTH + 100;
+    
+    if (gameState !== 'lobby' && isPlaneMoving) {
+        planeX += PLANE_SPEED * planeDir;
+
+        // Cập nhật vị trí người chơi và bot TRONG máy bay (chỉ những người chơi/bot đang bay)
+        players.filter(p => p.isFlying && !p.dead).forEach(p => {
+            p.x = planeX;
+            p.y = PLANE_START_Y;
+        });
+        
+        // Nếu máy bay bay qua map, ép người chơi/bot còn lại nhảy
+        if (planeX >= MAP_WIDTH + 100) {
+             players.filter(p => p.isFlying && !p.dead).forEach(p => p.jump());
+        }
+    }
+
+
+    // --- PHASE 2: STATE-SPECIFIC LOGIC ---
+    switch(gameState) {
+        case 'lobby':
+            let timeLeft = Math.ceil((lobbyEnd - Date.now()) / 1000);
+            if (timeLeft < 0) timeLeft = 0;
+            document.getElementById('lobby-info').innerText = `Trận đấu bắt đầu sau: ${timeLeft}s`;
+            break;
+
+        case 'airplane':
+            // Bot jump logic (Only trigger jumps in 'airplane' state)
+            players.filter(p => p.isBot && p.isFlying && !p.dead).forEach(p => {
+                p.parachuteTimer -= dt;
+                if (p.parachuteTimer <= 0) {
+                    p.jump();
+                }
+            });
+            
+            // Xử lý nhảy của Player (đã ở trong Event Listener, không cần lặp lại)
+            break;
+
+        case 'parachuting':
+            let remainingTime = Math.ceil((parachuteEnd - Date.now()) / 1000);
+            document.getElementById('parachute-info').innerText = `Tiếp đất sau: ${remainingTime}s. (Sử dụng WASD)`;
+            
+            // FALL THROUGH to playing to update entities
+        case 'playing':
+            // Cập nhật tất cả người chơi/bot (dù đang nhảy dù hay đang chơi)
+            players.filter(p => !p.dead).forEach(p => p.update());
+            
+            if (gameState === 'playing') {
+                // Cập nhật Zone (Chỉ khi đã chơi)
+                if (zone.r > 100) zone.r -= zone.shrinkSpeed;
+            }
+            
+            // --- FIX LỖI CHIẾN THẮNG SỚM TẠI ĐÂY ---
+            if (gameState === 'playing') {
+                // Đếm TẤT CẢ người chơi còn sống, bao gồm cả những người đang bay hoặc nhảy dù.
+                let totalAlivePlayers = players.filter(p => !p.dead).length;
+                
+                // Nếu người chơi còn sống và chỉ còn 1 người duy nhất trong game
+                if (!myPlayer.dead && totalAlivePlayers === 1) {
+                    endGame(true, 1, myPlayer.kills);
+                }
+            }
+            // --- KẾT THÚC FIX LỖI ---
+            
+            // Cleanup and entity updates
+            bullets.forEach(b => b.update());
+            particles.forEach(p => p.update());
+            
+            break;
+    }
+    
+    // --- PHASE 3: GLOBAL CLEANUP & UI ---
+    if (gameState === 'playing' || gameState === 'parachuting') {
+        bullets = bullets.filter(b => !b.dead);
+        particles = particles.filter(p => !p.dead);
+        loot = loot.filter(l => !l.dead);
+        obstacles = obstacles.filter(o => o.type !== 'tree' || !o.dead); 
+    }
+    
+    // Interaction UI Hint
+    let nearInteractable = false;
+    if (gameState === 'playing' && !myPlayer.dead) {
+        for(let c of chests) {
+            if(!c.opened && Math.hypot(c.x - myPlayer.x, c.y - myPlayer.y) < myPlayer.r + c.w + 10) nearInteractable = true;
+        }
+        for(let l of loot) {
+             if(Math.hypot(l.x - myPlayer.x, l.y - myPlayer.y) < myPlayer.r + l.r + 10) nearInteractable = true;
+        }
+    }
+    let msg = document.getElementById('interact-msg');
+    if (nearInteractable && mouse.x && mouse.y) {
+         msg.style.left = (mouse.x + 20) + 'px';
+         msg.style.top = (mouse.y + 20) + 'px';
+         msg.style.display = 'block';
+    } else {
+         msg.style.display = 'none';
+    }
+
+    // HUD Update
+    document.getElementById('alive-count').innerText = players.filter(p => !p.dead).length;
+    document.getElementById('kill-count').innerText = myPlayer.kills;
+    document.getElementById('weapon-name').innerText = myPlayer.weapon.name;
+    document.getElementById('ammo-count').innerText = myPlayer.weaponData.mag + " / " + (myPlayer.weapon.ammo > 900 ? "∞" : myPlayer.weapon.ammo);
+    document.getElementById('hp-bar').style.width = (myPlayer.hp / myPlayer.maxHp) * 100 + "%";
+    document.getElementById('shield-bar').style.width = (myPlayer.armor / myPlayer.maxArmor) * 100 + "%";
+}
+
+function draw() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    if (!myPlayer) return;
+
+    // Camera follow logic (chỉ khi đang nhảy dù hoặc chơi)
+    if (gameState === 'parachuting' || gameState === 'playing') {
+        camera.x = myPlayer.x - canvas.width / 2;
+        camera.y = myPlayer.y - canvas.height / 2;
+    } else if (gameState === 'airplane') {
+        // Camera theo máy bay
+        camera.x = planeX - canvas.width / 2;
+        camera.y = PLANE_START_Y - canvas.height / 2;
+    }
+
+    camera.x = Math.max(0, Math.min(camera.x, MAP_WIDTH - canvas.width));
+    camera.y = Math.max(0, Math.min(camera.y, MAP_HEIGHT - canvas.height));
+
+    ctx.fillStyle = '#27ae60';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
+
+    // Grid lines
+    ctx.strokeStyle = '#229954';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for(let x=0; x<MAP_WIDTH; x+=TILE_SIZE) { ctx.moveTo(x,0); ctx.lineTo(x, MAP_HEIGHT); }
+    for(let y=0; y<MAP_HEIGHT; y+=TILE_SIZE) { ctx.moveTo(0,y); ctx.lineTo(MAP_WIDTH, y); }
+    ctx.stroke();
+
+    // Zone
+    ctx.strokeStyle = 'rgba(231, 76, 60, 0.5)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(zone.x, zone.y, zone.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 0, 0, 0.2)';
+    ctx.beginPath();
+    ctx.arc(zone.x, zone.y, zone.r, 0, Math.PI * 2);
+    ctx.rect(MAP_WIDTH, 0, -MAP_WIDTH, MAP_HEIGHT);
+    ctx.fill("evenodd");
+
+    // Objects
+    chests.forEach(c => c.draw(ctx));
+    loot.forEach(l => l.draw(ctx));
+    
+    // Trees and Walls
+    obstacles.forEach(o => {
+        if (o.type === 'wall') {
+            ctx.fillStyle = '#7f8c8d';
+            ctx.fillRect(o.x, o.y, o.w, o.h);
+            ctx.strokeStyle = '#2c3e50';
+            ctx.strokeRect(o.x, o.y, o.w, o.h);
+        } else {
+            o.draw(ctx);
+        }
+    });
+
+    bullets.forEach(b => b.draw(ctx));
+    
+    // Vẽ máy bay và người chơi/bot trong máy bay (Máy bay vẫn vẽ nếu đang bay qua map)
+    const isPlaneVisible = planeX < MAP_WIDTH + 100 && planeX > -100;
+    
+    if (isPlaneVisible) {
+        drawPlane(ctx);
+        players.filter(p => p.isFlying && !p.dead).forEach(p => {
+             // Vẽ người chơi/bot bên trong máy bay (vẽ chấm tròn đơn giản)
+             ctx.fillStyle = p.isBot ? 'red' : 'white';
+             ctx.beginPath();
+             ctx.arc(p.x, p.y + 5, 5, 0, Math.PI * 2);
+             ctx.fill();
+        });
+    }
+
+    // Vẽ người chơi/bot đang nhảy dù và đang chơi
+    players.forEach(p => { 
+        if(!p.dead && (p.isParachuting || (gameState === 'playing' && !p.isFlying))) {
+             p.draw(ctx, p.angle, p.isMoving, true); 
+        }
+    });
+
+    particles.forEach(p => p.draw(ctx));
+
+    ctx.restore();
+    
+    // Draw Minimap (chỉ khi đang chơi)
+    if (gameState === 'playing' || gameState === 'parachuting' || gameState === 'airplane') {
+        drawMinimap();
+    }
+}
+
+function drawPlane(ctx) {
+    ctx.fillStyle = '#99a3a4'; // Grey plane
+    const planeW = 150;
+    const planeH = 40;
+    const wingH = 120;
+
+    // Body
+    ctx.fillRect(planeX - planeW/2, PLANE_START_Y - planeH/2, planeW, planeH);
+    // Wing
+    ctx.fillRect(planeX - 10, PLANE_START_Y - wingH/2, 20, wingH);
+    // Tail fin
+    ctx.fillRect(planeX + planeW/2 - 5, PLANE_START_Y - planeH/2 - 20, 10, 20);
+
+    ctx.fillStyle = 'white';
+    ctx.font = '20px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText("Máy Bay", planeX, PLANE_START_Y - 50);
+}
+
+
+function drawMinimap() {
+    miniCanvas.width = 150;
+    miniCanvas.height = 150;
+    miniCtx.clearRect(0, 0, 150, 150);
+    
+    let scale = 150 / MAP_WIDTH;
+    
+    // Background
+    miniCtx.fillStyle = '#27ae60';
+    miniCtx.fillRect(0,0,150,150);
+    
+    // Zone
+    miniCtx.strokeStyle = 'rgba(255,0,0,0.5)';
+    miniCtx.lineWidth = 2;
+    miniCtx.beginPath();
+    miniCtx.arc(zone.x * scale, zone.y * scale, zone.r * scale, 0, Math.PI*2);
+    miniCtx.stroke();
+    
+    // Players (Show all alive players/parachuting, me in white)
+    players.filter(p => !p.dead).forEach(p => {
+        miniCtx.fillStyle = p === myPlayer ? 'white' : 'red';
+        miniCtx.beginPath();
+        miniCtx.arc(p.x * scale, p.y * scale, 3, 0, Math.PI*2);
+        miniCtx.fill();
+    });
+
+    // Draw Plane icon if flying
+    if (planeX < MAP_WIDTH + 100 && planeX > -100) {
+        miniCtx.fillStyle = '#99a3a4';
+        miniCtx.fillRect(planeX * scale - 5, PLANE_START_Y * scale - 5, 10, 10);
+    }
+}
+
+// --- MENU LOOP ---
+
+function initMenuPlayer() {
+    menuCanvas.width = 200;
+    menuCanvas.height = 200;
+    menuPlayer = new Character(100, 100, false);
+    menuPlayer.weapons = ['rifle'];
+    menuPlayer.isFlying = false;
+    menuPlayer.isParachuting = false;
+    menuPlayer.switchWeapon(0);
+}
+
+function menuLoop() {
+    if (gameState === 'menu') {
+        menuCtx.clearRect(0, 0, menuCanvas.width, menuCanvas.height);
+        
+        menuAngle += 0.005;
+        menuPlayer.isMoving = true;
+        menuPlayer.draw(menuCtx, menuAngle, menuPlayer.isMoving, false);
+
+        requestAnimationFrame(menuLoop);
+    }
+}
+
+// --- GAME CONTROL ---
+function startGame() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('game-over-screen').classList.add('hidden');
+    document.getElementById('controls-modal').classList.add('hidden');
+    document.getElementById('start-screen').style.pointerEvents = 'none'; 
+    
+    gameRunning = true;
+    initWorld(true);
+    gameState = 'lobby';
+    lobbyEnd = Date.now() + LOBBY_TIME;
+    document.getElementById('lobby-info').style.display = 'block';
+
+    setTimeout(startPlanePhase, LOBBY_TIME);
+    
+    // Reset lastTime and start loop
+    lastTime = Date.now();
+    loop(); 
+}
+
+function backToMenu() {
+    // Tải lại trang là cách đơn giản nhất để reset toàn bộ trạng thái trong cấu trúc file đơn này.
+    location.reload(); 
+}
+
+function endGame(win, finalRank, kills) {
+    gameRunning = false;
+    gameState = 'gameover';
+    
+    document.getElementById('game-over-screen').classList.remove('hidden');
+    document.getElementById('game-over-screen').style.pointerEvents = 'auto'; 
+    
+    document.getElementById('end-title').innerText = win ? "CHIẾN THẮNG!" : "THẤT BẠI";
+    document.getElementById('end-title').style.color = win ? "#2ecc71" : "#e74c3c";
+    
+    const rank = win ? 1 : finalRank;
+    document.getElementById('end-stats').innerText = `Hạng: #${rank} - Giết: ${kills}`;
+    
+    updateRank(rank, kills);
+
+    initMenuPlayer();
+    menuLoop();
+}
+
+function toggleControlsModal(show) {
+    const modal = document.getElementById('controls-modal');
+    if (show) {
+        modal.classList.remove('hidden');
+    } else {
+        modal.classList.add('hidden');
+    }
+}
+
+window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    // Xử lý nhảy dù khi ở trạng thái máy bay
+    if (e.key === ' ' && gameState === 'airplane') {
+        myPlayer.jump();
+        keys[e.key.toLowerCase()] = false; // Ngăn không cho spacebar kích hoạt nhiều lần
+    }
+});
+window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+});
+window.addEventListener('mousedown', () => mouse.down = true);
+window.addEventListener('mouseup', () => mouse.down = false);
+
+// Khởi tạo Firebase và Menu khi tải trang
+window.onload = function() {
+    initFirebase();
+    initMenuPlayer();
+    menuLoop();
+};
+
+// Gán hàm vào window để có thể gọi từ HTML onclick
+window.startGame = startGame;
+window.backToMenu = backToMenu;
+window.toggleControlsModal = toggleControlsModal; 
+</script>
+</body>
+</html>
